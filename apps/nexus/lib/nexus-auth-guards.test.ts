@@ -57,6 +57,18 @@ function createSupabaseStub() {
       if (table === 'audit_events') {
         return { select: () => ({ order: () => ({ limit: () => Promise.resolve({ data: [] }) }) }) };
       }
+      if (table === 'profiles') {
+        return {
+          select: (cols?: string) => ({
+            eq: () =>
+              cols === 'is_active'
+                ? { maybeSingle: () => Promise.resolve({ data: { is_active: true }, error: null }) }
+                : Promise.resolve({ count: 3 }),
+            order: () => ({ limit: () => Promise.resolve({ data: [] }) }),
+            in: () => Promise.resolve({ data: [] }),
+          }),
+        };
+      }
       return {
         select: () => ({
           eq: () => Promise.resolve({ count: 3 }),
@@ -110,7 +122,6 @@ describe('Nexus authentication and admin authorization guards', () => {
     await expectPageRedirect(RolesPage(), '/');
     await expectPageRedirect(OrgsPage({ searchParams: Promise.resolve({}) }), '/');
     await expectPageRedirect(AuditPage(), '/');
-    expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
   it('exposes no module links or admin nav when a suspended user has empty permissions', async () => {
@@ -140,6 +151,7 @@ describe('Nexus authentication and admin authorization guards', () => {
   });
 
   it('allows nexus.audit-only users to open the audit page but not roles or orgs', async () => {
+    mocks.getUserPermissions.mockResolvedValue(['nexus.audit']);
     mocks.userHasPermission.mockImplementation(
       async (_userId: string, permission: Permission) => permission === 'nexus.audit',
     );

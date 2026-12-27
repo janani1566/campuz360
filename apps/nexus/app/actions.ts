@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { profileUpdateSchema } from '@campuz360/contracts';
 import { shellUrl } from '@campuz360/auth';
 import { createClient } from '@campuz360/auth/server';
@@ -126,12 +127,15 @@ export async function assignRoleAction(formData: FormData) {
   return;
 }
 
+const suspendUserSchema = z.object({ userId: z.string().uuid() });
+
 export async function suspendUserAction(formData: FormData) {
   const admin = await getActiveAdminForAction();
   if (!admin) return;
   const { user, supabase } = admin;
-  const targetId = String(formData.get('userId') ?? '').trim();
-  if (!targetId) redirect('/directory?error=suspend-failed');
+  const parsed = suspendUserSchema.safeParse({ userId: formData.get('userId') });
+  if (!parsed.success || parsed.data.userId === user.id) redirect('/directory?error=suspend-failed');
+  const targetId = parsed.data.userId;
 
   const { error: updateError } = await supabase
     .from('profiles')

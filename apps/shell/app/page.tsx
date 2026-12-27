@@ -1,6 +1,14 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { MODULES } from '@campuz360/contracts';
-import { createClient, getUser, getUserPermissions, hasSupabaseEnv } from '@campuz360/auth/server';
+import { NEXUS_SUSPENDED_PATH, shellUrl } from '@campuz360/auth';
+import {
+  createClient,
+  getUser,
+  getUserPermissions,
+  hasSupabaseEnv,
+  isUserActive,
+} from '@campuz360/auth/server';
 import { Badge, Button, Card, EmptyState } from '@campuz360/ui';
 import { ShellLayout } from '../components/ShellLayout';
 import { getPendingApprovalsCount } from '../lib/pending-approvals';
@@ -10,6 +18,9 @@ import { shellSignOut } from './actions';
 export default async function HomePage() {
   const configured = hasSupabaseEnv();
   const user = configured ? await getUser() : null;
+  if (user && !(await isUserActive(user.id))) {
+    redirect(shellUrl(NEXUS_SUSPENDED_PATH));
+  }
   const permissions = user ? await getUserPermissions(user.id) : [];
   let unread = 0;
   let pendingApprovals: number | null = null;

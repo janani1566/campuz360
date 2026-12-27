@@ -2,10 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { leaveRequestSchema } from '@campuz360/contracts';
-import { createClient, getUser } from '@campuz360/auth/server';
+import { createClient, getActiveUser } from '@campuz360/auth/server';
 
 export async function submitLeaveAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const parsed = leaveRequestSchema.safeParse({
     dateFrom: formData.get('dateFrom'),
@@ -51,7 +51,7 @@ export async function submitLeaveAction(formData: FormData) {
 }
 
 export async function decideRequestAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const id = String(formData.get('requestId'));
   const decision = String(formData.get('decision'));

@@ -8,6 +8,8 @@ vi.stubGlobal('React', React);
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
+  getActiveUser: vi.fn(),
+  isUserActive: vi.fn(),
   getUserPermissions: vi.fn(),
   userHasPermission: vi.fn(),
   createClient: vi.fn(),
@@ -19,6 +21,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@campuz360/auth/server', () => ({
   getUser: mocks.getUser,
+  getActiveUser: mocks.getActiveUser,
+  isUserActive: mocks.isUserActive,
   getUserPermissions: mocks.getUserPermissions,
   userHasPermission: mocks.userHasPermission,
   createClient: mocks.createClient,
@@ -103,6 +107,8 @@ describe('Nexus authentication and admin authorization guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getUser.mockResolvedValue({ id: TEST_IDS.user, email: 'test-user@example.invalid' });
+    mocks.getActiveUser.mockResolvedValue({ id: TEST_IDS.user, email: 'test-user@example.invalid' });
+    mocks.isUserActive.mockResolvedValue(true);
     mocks.getUserPermissions.mockResolvedValue([] as Permission[]);
     mocks.userHasPermission.mockResolvedValue(false);
     mocks.createClient.mockResolvedValue(createSupabaseStub());

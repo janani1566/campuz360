@@ -1,12 +1,9 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser } from '@campuz360/auth/server';
 import { Button, Card, Input, ModuleChrome } from '@campuz360/ui';
 import { commentAction, createPostAction, decideJoinAction, deletePostAction, reportPostAction } from '../../actions';
 
 export default async function CommunityPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  await requireActiveUser();
   const { id } = await params;
   const supabase = await createClient();
   const { data: community } = await supabase.from('sphere_communities').select('*').eq('id', id).single();

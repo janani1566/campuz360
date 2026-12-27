@@ -1,13 +1,10 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { createClient, getUser } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser } from '@campuz360/auth/server';
 import { Badge, Button, Card, EmptyState, Input, Label, ModuleChrome } from '@campuz360/ui';
 import { submitLeaveAction } from './actions';
 
 export default async function FlowHome({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  const user = await requireActiveUser();
   const { status } = await searchParams;
   const supabase = await createClient();
   let q = supabase.from('flow_requests').select('*').eq('requester_id', user.id).order('created_at', { ascending: false });

@@ -2,10 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { maintenanceRequestSchema } from '@campuz360/contracts';
-import { createClient, getUser } from '@campuz360/auth/server';
+import { createClient, getActiveUser } from '@campuz360/auth/server';
 
 export async function createBuildingAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const name = String(formData.get('name') ?? '').trim();
   const rooms = Number(formData.get('rooms') ?? 0);
@@ -25,12 +25,16 @@ export async function createBuildingAction(formData: FormData) {
 }
 
 export async function setRoomStatusAction(formData: FormData) {
+  const user = await getActiveUser();
+  if (!user) return;
   const supabase = await createClient();
   await supabase.from('residence_rooms').update({ status: String(formData.get('status')) }).eq('id', String(formData.get('roomId')));
   revalidatePath('/residence');
 }
 
 export async function allocateAction(formData: FormData) {
+  const user = await getActiveUser();
+  if (!user) return;
   const supabase = await createClient();
   const roomId = String(formData.get('roomId'));
   const residentId = String(formData.get('residentId'));
@@ -46,12 +50,16 @@ export async function allocateAction(formData: FormData) {
 }
 
 export async function checkInAction(formData: FormData) {
+  const user = await getActiveUser();
+  if (!user) return;
   const supabase = await createClient();
   await supabase.from('residence_allocations').update({ checked_in_at: new Date().toISOString() }).eq('id', String(formData.get('allocationId')));
   revalidatePath('/residence');
 }
 
 export async function checkOutAction(formData: FormData) {
+  const user = await getActiveUser();
+  if (!user) return;
   const supabase = await createClient();
   const allocationId = String(formData.get('allocationId'));
   const { data: alloc } = await supabase.from('residence_allocations').select('*').eq('id', allocationId).single();
@@ -61,7 +69,7 @@ export async function checkOutAction(formData: FormData) {
 }
 
 export async function reportMaintenanceAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const parsed = maintenanceRequestSchema.safeParse({
     title: formData.get('title'),
@@ -76,13 +84,15 @@ export async function reportMaintenanceAction(formData: FormData) {
 }
 
 export async function closeTicketAction(formData: FormData) {
+  const user = await getActiveUser();
+  if (!user) return;
   const supabase = await createClient();
   await supabase.from('residence_maintenance').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', String(formData.get('id')));
   revalidatePath('/residence/maintenance');
 }
 
 export async function roomChangeAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const supabase = await createClient();
   await supabase.from('residence_change_requests').insert({
@@ -93,7 +103,7 @@ export async function roomChangeAction(formData: FormData) {
 }
 
 export async function buildingAnnouncementAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const supabase = await createClient();
   await supabase.from('residence_announcements').insert({

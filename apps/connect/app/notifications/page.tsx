@@ -1,12 +1,9 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser } from '@campuz360/auth/server';
 import { Badge, Button, Card, EmptyState, ModuleChrome } from '@campuz360/ui';
 import { deleteNotificationAction, markReadAction } from '../actions';
 
 export default async function InboxPage() {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  const user = await requireActiveUser();
   const supabase = await createClient();
   const { data: items } = await supabase
     .from('connect_notifications')

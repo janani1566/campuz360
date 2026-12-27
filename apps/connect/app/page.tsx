@@ -1,12 +1,9 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser, userHasPermission } from '@campuz360/auth/server';
 import { Button, Card, Input, Label, ModuleChrome } from '@campuz360/ui';
 import { publishAnnouncementAction } from './actions';
 
 export default async function ConnectHome() {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  const user = await requireActiveUser();
   const canAnnounce = await userHasPermission(user.id, 'connect.announce') || await userHasPermission(user.id, 'connect.admin');
   const supabase = await createClient();
   const { data: announcements } = await supabase

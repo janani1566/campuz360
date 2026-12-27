@@ -2,10 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { eventCreateSchema } from '@campuz360/contracts';
-import { createClient, getUser } from '@campuz360/auth/server';
+import { createClient, getActiveUser } from '@campuz360/auth/server';
 
 export async function createEventAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const parsed = eventCreateSchema.safeParse({
     title: formData.get('title'),
@@ -32,7 +32,7 @@ export async function createEventAction(formData: FormData) {
 }
 
 export async function registerAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const eventId = String(formData.get('eventId'));
   const supabase = await createClient();
@@ -58,7 +58,7 @@ export async function registerAction(formData: FormData) {
 }
 
 export async function cancelRegistrationAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const supabase = await createClient();
   await supabase.from('pulse_registrations').update({ status: 'cancelled' }).eq('event_id', String(formData.get('eventId'))).eq('user_id', user.id);
@@ -66,13 +66,15 @@ export async function cancelRegistrationAction(formData: FormData) {
 }
 
 export async function markAttendedAction(formData: FormData) {
+  const user = await getActiveUser();
+  if (!user) return;
   const supabase = await createClient();
   await supabase.from('pulse_registrations').update({ status: 'attended' }).eq('id', String(formData.get('registrationId')));
   revalidatePath(`/pulse/events/${formData.get('eventId')}`);
 }
 
 export async function updateLocationAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const eventId = String(formData.get('eventId'));
   const location = String(formData.get('location'));

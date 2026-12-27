@@ -1,12 +1,9 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { createClient, getUser } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser } from '@campuz360/auth/server';
 import { Card, ModuleChrome } from '@campuz360/ui';
 
 export default async function CalendarPage() {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  await requireActiveUser();
   const supabase = await createClient();
   const { data: events } = await supabase.from('pulse_events').select('id, title, starts_at').order('starts_at');
   const byDay = new Map<string, { id: string; title: string }[]>();

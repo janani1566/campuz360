@@ -1,12 +1,10 @@
 import { redirect } from 'next/navigation';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser, userHasPermission } from '@campuz360/auth/server';
 import { Badge, Button, Card, EmptyState, Input, ModuleChrome } from '@campuz360/ui';
 import { decideRequestAction } from '../actions';
 
 export default async function TasksPage() {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  const user = await requireActiveUser();
   const canApprove = await userHasPermission(user.id, 'flow.leave.approve') || await userHasPermission(user.id, 'flow.admin');
   if (!canApprove) redirect('/');
   const supabase = await createClient();

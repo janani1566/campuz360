@@ -2,10 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { announcementSchema } from '@campuz360/contracts';
-import { createClient, getUser } from '@campuz360/auth/server';
+import { createClient, getActiveUser } from '@campuz360/auth/server';
 
 export async function publishAnnouncementAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const parsed = announcementSchema.safeParse({
     title: formData.get('title'),
@@ -35,7 +35,7 @@ export async function publishAnnouncementAction(formData: FormData) {
 }
 
 export async function markReadAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const id = String(formData.get('id'));
   const supabase = await createClient();
@@ -44,7 +44,7 @@ export async function markReadAction(formData: FormData) {
 }
 
 export async function deleteNotificationAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const id = String(formData.get('id'));
   const supabase = await createClient();
@@ -53,7 +53,7 @@ export async function deleteNotificationAction(formData: FormData) {
 }
 
 export async function savePrefsAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUser();
   if (!user) return;
   const supabase = await createClient();
   const payload = {

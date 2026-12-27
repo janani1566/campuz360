@@ -1,12 +1,9 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser, userHasPermission } from '@campuz360/auth/server';
 import { Badge, Button, Card, Input, Label, ModuleChrome } from '@campuz360/ui';
 import { closeTicketAction, reportMaintenanceAction } from '../actions';
 
 export default async function MaintenancePage() {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  const user = await requireActiveUser();
   const isStaff = await userHasPermission(user.id, 'residence.maintenance') || await userHasPermission(user.id, 'residence.admin');
   const supabase = await createClient();
   const { data: tickets } = await supabase

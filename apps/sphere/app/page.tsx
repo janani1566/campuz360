@@ -1,13 +1,10 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { createClient, getUser } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser } from '@campuz360/auth/server';
 import { Badge, Button, Card, Input, Label, ModuleChrome } from '@campuz360/ui';
 import { createCommunityAction, joinCommunityAction } from './actions';
 
 export default async function SphereHome({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  await requireActiveUser();
   const { q } = await searchParams;
   const supabase = await createClient();
   let query = supabase.from('sphere_communities').select('*, sphere_memberships(count)').order('created_at', { ascending: false });

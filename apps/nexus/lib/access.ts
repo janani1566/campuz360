@@ -2,21 +2,14 @@ import { redirect } from 'next/navigation';
 import type { Permission } from '@campuz360/contracts';
 import {
   createClient,
+  getActiveUser,
   getUser,
   getUserPermissions,
+  isUserActive,
   userHasPermission,
 } from '@campuz360/auth/server';
 
-export async function isUserActive(userId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('is_active')
-    .eq('id', userId)
-    .maybeSingle();
-  if (error || !data) return false;
-  return data.is_active === true;
-}
+export { isUserActive };
 
 export async function requireActiveUser() {
   const user = await getUser();
@@ -36,15 +29,11 @@ export async function requireActivePermission(required: Permission | Permission[
 }
 
 export async function getActiveUserForAction() {
-  const user = await getUser();
-  if (!user) return null;
-  const isActive = await isUserActive(user.id);
-  if (!isActive) return null;
-  return user;
+  return getActiveUser();
 }
 
 export async function getActiveAdminForAction() {
-  const user = await getActiveUserForAction();
+  const user = await getActiveUser();
   if (!user) return null;
   const isAdmin = await userHasPermission(user.id, 'nexus.admin');
   if (!isAdmin) return null;

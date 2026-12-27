@@ -1,13 +1,10 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
-import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
+import { createClient, requireActiveUser, userHasPermission } from '@campuz360/auth/server';
 import { Badge, Button, Card, Input, Label, ModuleChrome } from '@campuz360/ui';
 import { createEventAction, registerAction } from './actions';
 
 export default async function PulseHome({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const user = await getUser();
-  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
+  const user = await requireActiveUser();
   const canOrganize = await userHasPermission(user.id, 'pulse.organize') || await userHasPermission(user.id, 'pulse.admin');
   const { q } = await searchParams;
   const supabase = await createClient();

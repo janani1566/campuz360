@@ -1,11 +1,9 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
+import { createClient } from '@campuz360/auth/server';
 import { Badge, Card, ModuleChrome } from '@campuz360/ui';
+import { requireActivePermission } from '../../../lib/access';
 
 export default async function RolesPage() {
-  const user = await getUser();
-  if (!user) redirect('/login');
-  if (!(await userHasPermission(user.id, 'nexus.admin'))) redirect('/');
+  await requireActivePermission('nexus.admin');
   const supabase = await createClient();
   const { data: roles } = await supabase.from('roles').select('id, key, name, description, role_permissions(permissions(key))');
 

@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { profileUpdateSchema, signInSchema } from '@campuz360/contracts';
-import { createClient, getUser } from '@campuz360/auth/server';
+import { createClient } from '@campuz360/auth/server';
+import { getActiveAdminForAction, getActiveUserForAction, isUserActive } from '../lib/access';
 
 export async function signInAction(formData: FormData) {
   const parsed = signInSchema.safeParse({
@@ -13,8 +14,11 @@ export async function signInAction(formData: FormData) {
   if (!parsed.success) return;
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return;
+  if (data.user && !(await isUserActive(data.user.id))) {
+    redirect('/suspended');
+  }
   redirect('/');
 }
 
@@ -52,7 +56,7 @@ export async function resetPasswordAction(formData: FormData) {
 }
 
 export async function updateProfileAction(formData: FormData) {
-  const user = await getUser();
+  const user = await getActiveUserForAction();
   if (!user) return;
   const parsed = profileUpdateSchema.safeParse({
     displayName: formData.get('displayName'),
@@ -75,14 +79,9 @@ export async function updateProfileAction(formData: FormData) {
 }
 
 export async function assignRoleAction(formData: FormData) {
-  const user = await getUser();
-  if (!user) return;
-  const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc('has_permission', {
-    p_user_id: user.id,
-    p_permission: 'nexus.admin',
-  });
-  if (!allowed) return;
+  const admin = await getActiveAdminForAction();
+  if (!admin) return;
+  const { user, supabase } = admin;
 
   const targetId = String(formData.get('userId'));
   const roleId = String(formData.get('roleId'));
@@ -107,23 +106,25 @@ export async function assignRoleAction(formData: FormData) {
 }
 
 export async function suspendUserAction(formData: FormData) {
-  const user = await getUser();
-  if (!user) return;
-  const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc('has_permission', {
-    p_user_id: user.id,
-    p_permission: 'nexus.admin',
-  });
-  if (!allowed) return;
-  const targetId = String(formData.get('userId'));
-  const { error } = await supabase.from('profiles').update({ is_active: false }).eq('id', targetId);
-  if (error) return;
-  await supabase.from('audit_events').insert({
+  const admin = await getActiveAdminForAction();
+  if (!admin) return;
+  const { user, supabase } = admin;
+  const targetId = String(formData.get('userId') ?? '').trim();
+  if (!targetId) redirect('/directory?error=suspend-failed');
+
+  const { error: updateError } = await supabase
+    .from('profiles')
+    .update({ is_active: false })
+    .eq('id', targetId);
+  if (updateError) redirect('/directory?error=suspend-failed');
+
+  const { error: auditError } = await supabase.from('audit_events').insert({
     actor_id: user.id,
     target_id: targetId,
     action: 'user.suspend',
     meta: {},
   });
-  revalidatePath('/nexus/directory');
+  revalidatePath('/directory');
+  if (auditError) redirect('/directory?error=audit-failed');
   return;
 }

@@ -1,14 +1,9 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
+import { createClient } from '@campuz360/auth/server';
 import { Card, EmptyState, ModuleChrome } from '@campuz360/ui';
+import { requireActivePermission } from '../../../lib/access';
 
 export default async function AuditPage() {
-  const user = await getUser();
-  if (!user) redirect('/login');
-  const canAudit =
-    (await userHasPermission(user.id, 'nexus.audit')) ||
-    (await userHasPermission(user.id, 'nexus.admin'));
-  if (!canAudit) redirect('/');
+  await requireActivePermission(['nexus.audit', 'nexus.admin']);
 
   const supabase = await createClient();
   const { data: events } = await supabase

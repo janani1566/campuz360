@@ -1,12 +1,11 @@
 import { MODULES } from '@campuz360/contracts';
-import { createClient, getUser, getUserPermissions } from '@campuz360/auth/server';
+import { createClient, getUserPermissions } from '@campuz360/auth/server';
 import { Badge, Button, Card, EmptyState, ModuleChrome } from '@campuz360/ui';
-import { redirect } from 'next/navigation';
+import { requireActiveUser } from '../lib/access';
 import { signOutAction } from './actions';
 
 export default async function NexusHome() {
-  const user = await getUser();
-  if (!user) redirect('/login');
+  const user = await requireActiveUser();
 
   const supabase = await createClient();
   const permissions = await getUserPermissions(user.id);

@@ -1,25 +1,23 @@
-import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createClient, getUser, userHasPermission } from '@campuz360/auth/server';
+import { createClient } from '@campuz360/auth/server';
 import { Button, Card, Input, ModuleChrome } from '@campuz360/ui';
+import { getActiveAdminForAction, requireActivePermission } from '../../../lib/access';
 
 async function createOrgAction(formData: FormData) {
   'use server';
-  const user = await getUser();
-  if (!user || !(await userHasPermission(user.id, 'nexus.admin'))) return;
+  const admin = await getActiveAdminForAction();
+  if (!admin) return;
   const name = String(formData.get('name') ?? '').trim();
   if (!name) return;
-  const supabase = await createClient();
-  await supabase.from('org_units').insert({ name });
+  await admin.supabase.from('org_units').insert({ name });
   revalidatePath('/nexus/admin/orgs');
 }
 
 async function assignMemberAction(formData: FormData) {
   'use server';
-  const user = await getUser();
-  if (!user || !(await userHasPermission(user.id, 'nexus.admin'))) return;
-  const supabase = await createClient();
-  await supabase.from('org_memberships').insert({
+  const admin = await getActiveAdminForAction();
+  if (!admin) return;
+  await admin.supabase.from('org_memberships').insert({
     user_id: String(formData.get('userId')),
     org_unit_id: String(formData.get('orgId')),
   });
@@ -27,9 +25,7 @@ async function assignMemberAction(formData: FormData) {
 }
 
 export default async function OrgsPage() {
-  const user = await getUser();
-  if (!user) redirect('/login');
-  if (!(await userHasPermission(user.id, 'nexus.admin'))) redirect('/');
+  await requireActivePermission('nexus.admin');
   const supabase = await createClient();
   const { data: orgs } = await supabase.from('org_units').select('*, org_memberships(count)').order('name');
   const { data: profiles } = await supabase.from('profiles').select('id, display_name').order('display_name').limit(50);

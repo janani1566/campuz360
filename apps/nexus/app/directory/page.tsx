@@ -1,16 +1,24 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser, getUserPermissions } from '@campuz360/auth/server';
+import { createClient, getUserPermissions } from '@campuz360/auth/server';
 import { Badge, Button, Card, Input, ModuleChrome } from '@campuz360/ui';
+import { requireActiveUser } from '../../lib/access';
 import { assignRoleAction, suspendUserAction } from '../actions';
+
+const DIRECTORY_ERROR_MESSAGES: Record<string, string> = {
+  'suspend-failed': 'Unable to suspend this user. Please verify permissions and try again.',
+  'audit-failed': 'The user was suspended, but the audit entry could not be recorded.',
+};
 
 export default async function DirectoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; error?: string }>;
 }) {
-  const user = await getUser();
-  if (!user) redirect('/login');
-  const { q } = await searchParams;
+  const user = await requireActiveUser();
+  const { q, error } = await searchParams;
+  const errorMessage =
+    error && Object.hasOwn(DIRECTORY_ERROR_MESSAGES, error)
+      ? DIRECTORY_ERROR_MESSAGES[error]
+      : undefined;
   const supabase = await createClient();
   const permissions = await getUserPermissions(user.id);
   const isAdmin = permissions.includes('nexus.admin');
@@ -23,6 +31,12 @@ export default async function DirectoryPage({
   return (
     <ModuleChrome title="Nexus" emoji="🔐" color="#00b3ee" homeHref="/nexus" nav={[{ href: '/nexus', label: 'Dashboard' }]}>
       <h1 className="mb-4 text-3xl font-extrabold">User directory</h1>
+      {errorMessage ? (
+        <Card className="mb-4 flex items-center gap-3">
+          <Badge tone="accent">Error</Badge>
+          <p className="text-sm text-ink">{errorMessage}</p>
+        </Card>
+      ) : null}
       <form className="mb-6 flex gap-2">
         <Input name="q" placeholder="Search by name" defaultValue={q} />
         <Button type="submit" variant="outline">Search</Button>

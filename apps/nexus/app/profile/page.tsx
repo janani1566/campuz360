@@ -1,11 +1,10 @@
-import { redirect } from 'next/navigation';
-import { createClient, getUser } from '@campuz360/auth/server';
+import { createClient } from '@campuz360/auth/server';
 import { Button, Card, Input, Label, ModuleChrome } from '@campuz360/ui';
+import { requireActiveUser } from '../../lib/access';
 import { updateProfileAction } from '../actions';
 
 export default async function ProfilePage() {
-  const user = await getUser();
-  if (!user) redirect('/login');
+  const user = await requireActiveUser();
   const supabase = await createClient();
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
 

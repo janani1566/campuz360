@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { profileUpdateSchema } from '@campuz360/contracts';
 import { shellUrl } from '@campuz360/auth';
 import { createClient } from '@campuz360/auth/server';
+import { campusFail, campusNowIso, campusOk } from '@campuz360/ui';
 import { getActiveAdminForAction, getActiveUserForAction, isUserActive } from '../lib/access';
 import {
   buildLoginFeedbackUrl,
@@ -79,12 +80,12 @@ export async function resetPasswordAction(formData: FormData): Promise<void> {
 
 export async function updateProfileAction(formData: FormData) {
   const user = await getActiveUserForAction();
-  if (!user) return;
+  if (!user) return campusFail('Sign in required');
   const parsed = profileUpdateSchema.safeParse({
     displayName: formData.get('displayName'),
     phone: formData.get('phone') || undefined,
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return campusFail('Could not save profile', 'Check the display name and phone.');
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -92,17 +93,17 @@ export async function updateProfileAction(formData: FormData) {
     .update({
       display_name: parsed.data.displayName,
       phone: parsed.data.phone ?? null,
-      updated_at: new Date().toISOString(),
+      updated_at: campusNowIso(),
     })
     .eq('id', user.id);
-  if (error) return;
+  if (error) return campusFail('Could not save profile', 'Please try again in a moment.');
   revalidatePath('/nexus/profile');
-  return;
+  return campusOk('Profile saved', { description: 'Your campus identity details are updated.' });
 }
 
 export async function assignRoleAction(formData: FormData) {
   const admin = await getActiveAdminForAction();
-  if (!admin) return;
+  if (!admin) return campusFail('Not allowed', 'Only active Nexus admins can grant roles.');
   const { user, supabase } = admin;
 
   const targetId = String(formData.get('userId'));
@@ -114,7 +115,7 @@ export async function assignRoleAction(formData: FormData) {
     role_id: roleId,
     module_scope: moduleScope,
   });
-  if (error) return;
+  if (error) return campusFail('Could not grant role', 'Please try again in a moment.');
 
   await supabase.from('audit_events').insert({
     actor_id: user.id,
@@ -124,24 +125,26 @@ export async function assignRoleAction(formData: FormData) {
   });
   revalidatePath('/nexus/directory');
   revalidatePath('/nexus/admin/roles');
-  return;
+  return campusOk('Role granted', { description: 'The directory and role list are updated.' });
 }
 
 const suspendUserSchema = z.object({ userId: z.string().uuid() });
 
 export async function suspendUserAction(formData: FormData) {
   const admin = await getActiveAdminForAction();
-  if (!admin) return;
+  if (!admin) return campusFail('Not allowed', 'Only active Nexus admins can suspend accounts.');
   const { user, supabase } = admin;
   const parsed = suspendUserSchema.safeParse({ userId: formData.get('userId') });
-  if (!parsed.success || parsed.data.userId === user.id) redirect('/directory?error=suspend-failed');
+  if (!parsed.success || parsed.data.userId === user.id) {
+    return campusFail('Could not suspend account');
+  }
   const targetId = parsed.data.userId;
 
   const { error: updateError } = await supabase
     .from('profiles')
     .update({ is_active: false })
     .eq('id', targetId);
-  if (updateError) redirect('/directory?error=suspend-failed');
+  if (updateError) return campusFail('Could not suspend account');
 
   const { error: auditError } = await supabase.from('audit_events').insert({
     actor_id: user.id,
@@ -150,6 +153,11 @@ export async function suspendUserAction(formData: FormData) {
     meta: {},
   });
   revalidatePath('/directory');
-  if (auditError) redirect('/directory?error=audit-failed');
-  return;
+  if (auditError) {
+    return campusOk('Account suspended', {
+      tone: 'warning',
+      description: 'The account is suspended, but the audit entry could not be recorded.',
+    });
+  }
+  return campusOk('Account suspended', { tone: 'warning', description: 'The person can no longer sign in.' });
 }

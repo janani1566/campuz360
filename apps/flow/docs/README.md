@@ -35,6 +35,10 @@ Unauthenticated users are redirected to Nexus login via `shellUrl(NEXUS_LOGIN_PA
 | `flow_requests` | Leave (or similar) requests: requester, dates, status, rationale |
 | `flow_approval_events` | Decision trail (approve / reject + comments) |
 
+Leave requests may include an optional PDF, JPEG, PNG, WebP, or GIF supporting
+file (maximum 5 MiB per file). Files are stored privately; requesters and users with
+`flow.leave.approve` or `flow.admin` can download them from request history.
+
 Statuses typically include `pending`, approved, and rejected (see UI filters and Zod schemas in `@campuz360/contracts`).
 
 ## Permissions
@@ -65,6 +69,11 @@ Pages wrap content in `ModuleChrome` with accent `#0095c7`, Shell campus sidebar
 pnpm --filter @campuz360/flow dev   # http://localhost:3002/flow
 # via Shell: http://localhost:3000/flow
 ```
+
+Leave submission requires the signed-in account to have `flow.leave.submit` in the
+database as well as in the Flow permission check. The default `user` role includes
+this permission. Apply the Flow RLS and table-grant migrations in
+`supabase/migrations/` to the Supabase project configured in `apps/flow/.env.local`.
 
 ## Toast feedback
 

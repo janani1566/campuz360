@@ -1,4 +1,6 @@
-import { createClient, getUserPermissions, requireActiveUser } from '@campuz360/auth/server';
+import { redirect } from 'next/navigation';
+import { createClient, getUser, getUserPermissions } from '@campuz360/auth/server';
+import { shellUrl, NEXUS_LOGIN_PATH } from '@campuz360/auth';
 import {
   Badge,
   Button,
@@ -15,7 +17,8 @@ import { CONNECT_NAV } from '../../lib/nav';
 import { PREFERENCE_FIELDS, resolvePreferences } from '../../lib/preferences';
 
 export default async function SettingsPage() {
-  const user = await requireActiveUser();
+  const user = await getUser();
+  if (!user) redirect(shellUrl(NEXUS_LOGIN_PATH));
   const supabase = await createClient();
   const [{ data: prefs, error: prefsError }, permissions, inbox] = await Promise.all([
     supabase
@@ -87,7 +90,7 @@ export default async function SettingsPage() {
               error={{ title: 'Could not save preferences', description: 'Please try again in a moment.' }}
             >
               {PREFERENCE_FIELDS.map(({ key, label }) => (
-                <label key={key} className="flex items-center gap-3 text-sm font-semibold">
+                <label key={key} className="flex min-h-10 items-center gap-3 py-1 text-sm font-semibold">
                   <input type="checkbox" name={key} defaultChecked={values[key]} />
                   <span>{label}</span>
                 </label>

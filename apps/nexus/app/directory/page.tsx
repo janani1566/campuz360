@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
-import { createClient, getUserPermissions } from '@campuz360/auth/server';
-import { requireActiveUser } from '../../lib/access';
+import { createClient, getUser, getUserPermissions } from '@campuz360/auth/server';
 import {
   Badge,
+  ConfirmDelete,
   DataTable,
   EmptyState,
   ModuleChrome,
@@ -26,14 +26,10 @@ import {
   type FormattedRoleAssignment,
   type RoleAssignmentRow,
 } from '../../lib/roles';
+import { revokeRoleAction } from './actions';
 import { DirectoryFilters } from './DirectoryFilters';
 import { DirectoryNameCell } from './DirectoryNameCell';
 import { DirectoryRowActions } from './DirectoryRowActions';
-
-const DIRECTORY_ERROR_MESSAGES: Record<string, string> = {
-  'suspend-failed': 'Unable to suspend this user. Please verify permissions and try again.',
-  'audit-failed': 'The user was suspended, but the audit entry could not be recorded.',
-};
 
 export default async function DirectoryPage({
   searchParams,
@@ -43,20 +39,14 @@ export default async function DirectoryPage({
     status?: string | string[];
     sort?: string | string[];
     dir?: string | string[];
-    error?: string | string[];
   }>;
 }) {
-  const user = await requireActiveUser();
-  const params = await searchParams;
-  const errorKey = Array.isArray(params.error) ? params.error[0] : params.error;
-  const errorMessage =
-    errorKey && Object.hasOwn(DIRECTORY_ERROR_MESSAGES, errorKey)
-      ? DIRECTORY_ERROR_MESSAGES[errorKey]
-      : undefined;
+  const user = await getUser();
+  if (!user) redirect('/login');
 
   const permissions = await getUserPermissions(user.id);
   const isAdmin = permissions.includes('nexus.admin');
-  const { query, status, sort, dir } = parseDirectoryParams(params, isAdmin);
+  const { query, status, sort, dir } = parseDirectoryParams(await searchParams, isAdmin);
   const supabase = await createClient();
 
   let profileQuery = supabase
@@ -70,14 +60,17 @@ export default async function DirectoryPage({
 
   if (query) {
     const adminFilter = isAdmin ? buildAdminSearchFilter(query) : null;
-    profileQuery = adminFilter
-      ? profileQuery.or(adminFilter)
-      : profileQuery.ilike('display_name', `%${escapeIlikePattern(query)}%`);
+    if (adminFilter) {
+      profileQuery = profileQuery.or(adminFilter);
+    } else {
+      profileQuery = profileQuery.ilike('display_name', `%${escapeIlikePattern(query)}%`);
+    }
   }
 
   const { data: rawProfiles, count, error } = await profileQuery.returns<DirectoryProfile[]>();
   const totalCount = count ?? rawProfiles?.length ?? 0;
   const profiles = sanitizeDirectoryRows(rawProfiles ?? [], isAdmin);
+
   let roles: { id: string; key: string; name: string }[] = [];
   let assignmentsByUser = new Map<string, FormattedRoleAssignment[]>();
   let rolesError: unknown = null;
@@ -141,12 +134,6 @@ export default async function DirectoryPage({
   return (
     <ModuleChrome title="Nexus" moduleId="nexus" color="#00b3ee" homeHref="/nexus" currentPath="/nexus/directory" nav={nexusNav(permissions)} permissions={permissions} {...inbox}>
       <PageIntro kicker="Nexus" title="User directory" description="Find campus members, review account status, and manage access." />
-      {errorMessage ? (
-        <div role="alert" className="mb-4 flex items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-ink">
-          <Badge tone="accent">Error</Badge>
-          <span>{errorMessage}</span>
-        </div>
-      ) : null}
       <DirectoryFilters query={query} isAdmin={isAdmin} status={status} sort={sort} dir={dir} />
       <p className="mb-3 text-sm font-semibold text-ink">
         {totalCount} {totalCount === 1 ? 'user' : 'users'}
@@ -168,18 +155,43 @@ export default async function DirectoryPage({
           columns={columns}
           rows={profiles.map((profile) => {
             const userAssignments = isAdmin ? (assignmentsByUser.get(profile.id) ?? []) : [];
+            const isSelfRevoke = profile.id === user.id;
             return {
               id: profile.id,
               cells: {
                 name: <DirectoryNameCell name={profile.display_name} />,
                 email: profile.email ?? 'No email',
                 roles: isAdmin ? (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {userAssignments.length > 0 ? (
-                      userAssignments.map((assignment) => (
-                        <Badge key={assignment.id}>
-                          {assignment.roleName} · {assignment.scopeLabel}
-                        </Badge>
+                      userAssignments.map((assignment: FormattedRoleAssignment) => (
+                        <div key={assignment.id} className="inline-flex items-center gap-1">
+                          <Badge>
+                            {assignment.roleName} · {assignment.scopeLabel}
+                          </Badge>
+                          <ConfirmDelete
+                            action={revokeRoleAction}
+                            fields={{ userRoleId: assignment.id }}
+                            triggerLabel="Revoke"
+                            triggerAriaLabel={`Revoke ${assignment.roleName} (${assignment.scopeLabel}) from ${profile.display_name}`}
+                            triggerClassName="h-6 rounded-full px-2 text-[11px]"
+                            title="Revoke role"
+                            description={
+                              isSelfRevoke
+                                ? 'You are revoking one of your own role assignments.'
+                                : 'This removes the role assignment from the user account.'
+                            }
+                            subject={`${assignment.roleName} · ${assignment.scopeLabel}`}
+                            subjectMeta={profile.display_name}
+                            consequence={
+                              isSelfRevoke
+                                ? 'You will immediately lose the access granted by this role, including admin access if this is your last admin role.'
+                                : `Removes ${assignment.roleName} (${assignment.scopeLabel}) from ${profile.display_name}. Their other roles and account remain unchanged.`
+                            }
+                            confirmLabel="Revoke role"
+                            headerKicker="Role access"
+                          />
+                        </div>
                       ))
                     ) : (
                       <p className="text-xs text-mut">No roles assigned</p>

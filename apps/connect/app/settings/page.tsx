@@ -12,9 +12,9 @@ import {
   ModuleChrome,
 } from '@campuz360/ui';
 import { savePrefsAction } from '../actions';
-import { loadCampusInboxPreview } from '../../lib/inbox-preview';
-import { CONNECT_NAV } from '../../lib/nav';
-import { PREFERENCE_FIELDS, resolvePreferences } from '../../lib/preferences';
+import { loadCampusInboxPreview } from '@/lib/inbox-preview';
+import { CONNECT_NAV } from '@/lib/nav';
+import { PREFERENCE_FIELDS, resolvePreferences } from '@/lib/preferences';
 
 export default async function SettingsPage() {
   const user = await getUser();
